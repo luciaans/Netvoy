@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./public/icons/512.png" alt="Netvoy" width="110" />
   <h1>Netvoy</h1>
-  <p>Offline-first hotspot network and hourly internet voucher management platform built for remote and low-connectivity deployments.</p>
+  <p>Self-hosted hotspot network and hourly internet voucher management platform built for MikroTik and local deployments.</p>
 
   <p>
     <img src="https://img.shields.io/badge/FRAMEWORK-NEXT.JS_16-111111?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 16" />
@@ -24,13 +24,13 @@
 
 ## Key Features
 
-- **100% Offline-First & PWA:** Runs locally on a PC, Mini PC, or Raspberry Pi with local assets, service worker caching, and responsive desktop/mobile UI.
+- **Local & Remote Ready (PWA):** Runs locally on a PC, Mini PC, or Raspberry Pi with local assets, service worker caching, and responsive desktop/mobile UI.
 - **Router & Node Management:** Supports both `MockRouterAdapter` (for local Wi-Fi testing without extra hardware) and `MikroTikRouterAdapter` (RouterOS API) with live CPU, RAM, active user, and battery/DC voltage monitoring.
 - **Internet Packages & Hourly Vouchers:** Configure duration, upload/download rate limits, optional data quotas, and IDR pricing; generate single or batch vouchers (up to 100) with real-time status tracking (`unused`, `active`, `expired`, `revoked`).
 - **Offline Printing & WhatsApp Export:** Built-in `@media print` layouts for **58mm Thermal**, **80mm Thermal**, and **A4** cut-out sheets, plus one-click WhatsApp text copy.
 - **Active Session Control & Sales Reports:** Inspect connected clients (IP, MAC, remaining time, data usage), disconnect users on demand, view daily/monthly revenue breakdowns, and export CSV reports offline.
 
-## Security & Offline-First Architecture
+## Security & Architecture
 
 - **Unique Per-Install Setup:** First-run setup wizard creates the initial admin account with no hardcoded default credentials.
 - **Encrypted Credentials:** Admin passwords are hashed with `scrypt` (`timingSafeEqual`); router API passwords are encrypted at rest with **AES-256-GCM** using an installation-local master key.
