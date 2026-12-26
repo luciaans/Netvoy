@@ -310,6 +310,14 @@ try {
       (await (await fetch("/api/settings")).json()).data.note ===
       "Terima kasih",
   );
+  const portalRes = await api.get("/api/portal/download");
+  assert.equal(portalRes.status(), 200);
+  const portalHtml = await portalRes.text();
+  assert(
+    portalHtml.includes("$(link-login-only)") &&
+      portalHtml.includes("Warung Uji") &&
+      portalHtml.includes("Satu Jam"),
+  );
   await page.setViewportSize({ width: 360, height: 740 });
   await checkLogo("orbit");
   assert.equal(await theme(), "dark");

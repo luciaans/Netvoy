@@ -3,6 +3,7 @@ import { field } from "./input";
 import { devices, health, routers } from "./routers";
 import { packages, vouchers } from "./vouchers";
 import type { Sales } from "./models";
+import { buildPortalHtml } from "./portal";
 const source =
   " FROM transactions t JOIN vouchers v ON v.id=t.voucher_id WHERE date(t.created_at,'localtime') BETWEEN ? AND ?";
 function sales(from: string, to: string): Sales {
@@ -75,8 +76,44 @@ export async function operations(
         setting("businessName", field(b.businessName));
       if (b.note !== undefined)
         setting("note", b.note === "" ? "" : field(b.note));
+      if (b.portalSubtitle !== undefined)
+        setting(
+          "portalSubtitle",
+          b.portalSubtitle === "" ? "" : field(b.portalSubtitle),
+        );
+      if (b.portalContact !== undefined)
+        setting(
+          "portalContact",
+          b.portalContact === "" ? "" : field(b.portalContact),
+        );
+      if (b.portalTheme === "dark" || b.portalTheme === "light")
+        setting("portalTheme", b.portalTheme);
     })();
     return settings();
+  }
+  if (route === "GET portal/download") {
+    const s = settings();
+    const activePlans = rows<{
+      name: string;
+      durationMinutes: number;
+      priceIdr: number;
+    }>(
+      "SELECT name,duration_minutes durationMinutes,price_idr priceIdr FROM packages WHERE is_active=1 ORDER BY price_idr ASC",
+    );
+    const html = buildPortalHtml({
+      businessName: s.businessName || "Netvoy Hotspot",
+      subtitle: s.portalSubtitle || "",
+      contact: s.portalContact || "",
+      theme: s.portalTheme === "light" ? "light" : "dark",
+      packages: activePlans,
+    });
+    return new Response(html, {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Content-Disposition": 'attachment; filename="login.html"',
+        "Cache-Control": "no-store",
+      },
+    });
   }
   const today = rows<{ day: string }>("SELECT date('now','localtime') day")[0]
     .day;

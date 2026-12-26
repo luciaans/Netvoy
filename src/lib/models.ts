@@ -28,7 +28,13 @@ export type Voucher = {
   batchId: string;
   remainingSeconds: number | null;
 };
-export type Settings = { businessName: string; note?: string };
+export type Settings = {
+  businessName: string;
+  note?: string;
+  portalSubtitle?: string;
+  portalContact?: string;
+  portalTheme?: "dark" | "light";
+};
 export type Sales = {
   count: number;
   total: number;

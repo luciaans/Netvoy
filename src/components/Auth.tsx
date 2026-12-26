@@ -1,7 +1,6 @@
 "use client";
 import { useState } from "react";
 import DotField from "./DotField";
-import LangSwitch from "./LangSwitch";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { api } from "./api";
 import Image from "next/image";
@@ -15,7 +14,6 @@ export default function Auth({ setup = false }: { setup?: boolean }) {
   return (
     <main className="auth">
       <DotField />
-      <LangSwitch className="auth-lang" compact />
       <form
         className="panel"
         onSubmit={async (event) => {
