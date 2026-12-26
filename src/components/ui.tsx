@@ -2,6 +2,8 @@
 import { useEffect, useState, useRef } from "react";
 import { api, notify } from "./api";
 import type { Device, NodeHealth } from "@/lib/models";
+import { useI18n, type DictKey, type Lang } from "@/lib/i18n";
+
 export function useData<T>(path: string, interval = 0) {
   const [data, set] = useState<T>();
   const [loading, wait] = useState(true);
@@ -37,6 +39,7 @@ export function Modal({
   close: () => void;
   children: React.ReactNode;
 }) {
+  const { t } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -45,7 +48,7 @@ export function Modal({
     <dialog ref={ref} onCancel={close} aria-label={title}>
       <header>
         <h2>{title}</h2>
-        <button aria-label="Tutup" onClick={close}>
+        <button aria-label={t("close")} onClick={close}>
           ×
         </button>
       </header>
@@ -56,12 +59,13 @@ export function Modal({
 export function Form({
   submit,
   children,
-  label = "Simpan",
+  label,
 }: {
   submit: (data: FormData) => Promise<void>;
   children: React.ReactNode;
   label?: string;
 }) {
+  const { t } = useI18n();
   const [busy, set] = useState(false);
   const [error, fail] = useState("");
   return (
@@ -79,29 +83,32 @@ export function Form({
       {children}
       {error && <p role="alert">{error}</p>}
       <button disabled={busy} className="primary">
-        {busy ? "Memproses…" : label}
+        {busy ? t("processing") : (label ?? t("save"))}
       </button>
     </form>
   );
 }
-const states: Record<string, string> = {
-  unknown: "Belum dicek",
-  online: "Hidup",
-  offline: "Mati",
-  warning: "Tegangan lemah",
-  unused: "Belum Dipakai",
-  active: "Aktif",
-  expired: "Habis",
-  revoked: "Dicabut",
+const stateKeys: Record<string, DictKey> = {
+  unknown: "status_unknown",
+  online: "status_online",
+  offline: "status_offline",
+  warning: "status_warning",
+  unused: "status_unused",
+  active: "status_active",
+  expired: "status_expired",
+  revoked: "status_revoked",
 };
 export function Badge({ status }: { status: string }) {
+  const { t } = useI18n();
+  const key = stateKeys[status];
   return (
     <span key={status} className={"badge " + status}>
-      {states[status]}
+      {key ? t(key) : status}
     </span>
   );
 }
 export function Metrics({ r }: { r: Device | NodeHealth }) {
+  const { t } = useI18n();
   return (
     <>
       <header>
@@ -109,8 +116,8 @@ export function Metrics({ r }: { r: Device | NodeHealth }) {
           <h3>{r.name}</h3>
           <p>
             {r.location && r.location + " · "}
-            {r.isPrimary && "Pusat · "}
-            {r.adapterType === "mock" ? "Simulasi" : <code>{r.host}</code>}
+            {r.isPrimary && t("primary") + " · "}
+            {r.adapterType === "mock" ? t("simulation") : <code>{r.host}</code>}
           </p>
         </div>
         <Badge status={r.status} />
@@ -118,12 +125,12 @@ export function Metrics({ r }: { r: Device | NodeHealth }) {
       {"online" in r && r.online && (
         <div className="metrics">
           {[
-            ["User aktif", r.activeUsersCount],
-            ["CPU", r.cpuLoadPercent, "%"],
-            ["RAM", r.memoryUsedPercent, "%"],
-            ["Tegangan aki", r.voltage, " V"],
+            [t("activeUsers"), r.activeUsersCount],
+            [t("cpu"), r.cpuLoadPercent, "%"],
+            [t("ram"), r.memoryUsedPercent, "%"],
+            [t("batteryVoltage"), r.voltage, " V"],
           ].map(([key, n, unit]) => (
-            <div key={key}>
+            <div key={String(key)}>
               <small>{key}</small>
               <code>
                 {n ?? "–"}
@@ -141,8 +148,8 @@ export function Metrics({ r }: { r: Device | NodeHealth }) {
     </>
   );
 }
-export function remaining(seconds: number | null) {
+export function remaining(seconds: number | null, lang: Lang = "en") {
   return seconds === null
     ? "–"
-    : Math.max(0, Math.ceil(seconds / 60)) + " menit";
+    : Math.max(0, Math.ceil(seconds / 60)) + (lang === "id" ? " menit" : " min");
 }

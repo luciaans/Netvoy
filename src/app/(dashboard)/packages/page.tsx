@@ -3,18 +3,21 @@ import { useState } from "react";
 import { Form, Modal, useData } from "@/components/ui";
 import { api, act, money } from "@/components/api";
 import type { Plan } from "@/lib/models";
+import { useI18n } from "@/lib/i18n";
+
 export default function Page() {
+  const { t } = useI18n();
   const [list, reload] = useData<Plan[]>("packages");
   const [p, set] = useState<Plan | null>();
   return (
     <>
       <header>
-        <h1>Paket</h1>
+        <h1>{t("navPackages")}</h1>
         <button className="primary" onClick={() => set(null)}>
-          + Tambah Paket
+          {t("addPackageBtn")}
         </button>
       </header>
-      {list?.length === 0 && <p className="panel">Belum ada paket internet.</p>}
+      {list?.length === 0 && <p className="panel">{t("noPackages")}</p>}
       <div className="cards">
         {list?.map((item) => (
           <article className="panel" key={item.id}>
@@ -23,33 +26,33 @@ export default function Page() {
               <code>{money(item.priceIdr)}</code>
             </header>
             <p>
-              {item.durationMinutes} menit ·{" "}
-              {item.quotaMb ? item.quotaMb + " MB" : "Tanpa kuota"}
+              {item.durationMinutes} {t("minUnit")} ·{" "}
+              {item.quotaMb ? item.quotaMb + " MB" : t("noQuota")}
             </p>
             <p>
-              Unggah / unduh{" "}
+              {t("upDownLabel")}{" "}
               <code>
                 {item.rateLimitUp}/{item.rateLimitDown}
               </code>
             </p>
             <header>
               <span className={item.isActive ? "badge active" : "badge"}>
-                {item.isActive ? "Aktif" : "Nonaktif"}
+                {item.isActive ? t("activeBadge") : t("inactiveBadge")}
               </span>
               <div className="actions">
-                <button onClick={() => set(item)}>Edit</button>
+                <button onClick={() => set(item)}>{t("edit")}</button>
                 <button
                   className="danger"
                   onClick={() =>
                     act(async () => {
-                      if (confirm("Hapus " + item.name + "?")) {
+                      if (confirm(`${t("confirmDelete")} ${item.name}?`)) {
                         await api("packages/" + item.id, undefined, "DELETE");
                         reload();
                       }
                     })
                   }
                 >
-                  Hapus
+                  {t("delete")}
                 </button>
               </div>
             </header>
@@ -58,7 +61,7 @@ export default function Page() {
       </div>
       {p !== undefined && (
         <Modal
-          title={p ? "Edit Paket" : "Tambah Paket"}
+          title={p ? t("editPackageTitle") : t("addPackageTitle")}
           close={() => set(undefined)}
         >
           <Form
@@ -79,11 +82,11 @@ export default function Page() {
             }}
           >
             <label>
-              Nama paket
+              {t("packageNameLabel")}
               <input required name="name" defaultValue={p?.name} />
             </label>
             <label>
-              Durasi (menit)
+              {t("durationLabel")}
               <input
                 required
                 name="durationMinutes"
@@ -94,7 +97,7 @@ export default function Page() {
             </label>
             <div className="grid grid-cols-2 gap-3">
               <label>
-                Unggah
+                {t("uploadLabel")}
                 <input
                   required
                   name="rateLimitUp"
@@ -102,7 +105,7 @@ export default function Page() {
                 />
               </label>
               <label>
-                Unduh
+                {t("downloadLabel")}
                 <input
                   required
                   name="rateLimitDown"
@@ -111,17 +114,17 @@ export default function Page() {
               </label>
             </div>
             <label>
-              Kuota (MB)
+              {t("quotaLabel")}
               <input
                 name="quotaMb"
                 type="number"
                 min={1}
-                placeholder="Tanpa batas"
+                placeholder={t("unlimitedPlaceholder")}
                 defaultValue={p?.quotaMb ?? ""}
               />
             </label>
             <label>
-              Harga (Rp)
+              {t("priceLabel")}
               <input
                 required
                 name="priceIdr"
@@ -136,7 +139,7 @@ export default function Page() {
                 name="isActive"
                 defaultChecked={p?.isActive ?? true}
               />{" "}
-              Aktif
+              {t("activeBadge")}
             </label>
           </Form>
         </Modal>

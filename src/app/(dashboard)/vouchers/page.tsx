@@ -7,27 +7,38 @@ import Image from "next/image";
 import { Copy, Printer, Wifi } from "lucide-react";
 import { flushSync } from "react-dom";
 import Link from "next/link";
-const tabs = {
-  "": "Semua",
-  unused: "Belum Dipakai",
-  active: "Aktif",
-  expired: "Habis",
-  revoked: "Dicabut",
-};
-function text(v: Voucher) {
+import { useI18n, type DictKey, type Lang } from "@/lib/i18n";
+
+const tabKeys: [string, DictKey][] = [
+  ["", "tabAll"],
+  ["unused", "tabUnused"],
+  ["active", "tabActive"],
+  ["expired", "tabExpired"],
+  ["revoked", "tabRevoked"],
+];
+
+function formatVoucherLine(v: Voucher, minUnit: string) {
   return [
     v.code,
     v.packageName,
-    v.durationMinutes + " menit",
+    v.durationMinutes + " " + minUnit,
     money(v.priceIdr),
   ].join(" · ");
 }
-async function copy(items: Voucher[], name: string) {
+
+async function copyWa(
+  items: Voucher[],
+  name: string,
+  minUnit: string,
+  hint: string,
+  copiedMsg: string,
+) {
   const message =
     name +
     "\n" +
-    items.map(text).join("\n") +
-    "\nMasukkan kode sebagai nama pengguna dan kata sandi hotspot.";
+    items.map((v) => formatVoucherLine(v, minUnit)).join("\n") +
+    "\n" +
+    hint;
   try {
     await navigator.clipboard.writeText(message);
   } catch {
@@ -38,12 +49,13 @@ async function copy(items: Voucher[], name: string) {
     const copied = document.execCommand("copy");
     field.remove();
     if (!copied) {
-      prompt("Salin teks berikut", message);
+      prompt("Copy text", message);
       return;
     }
   }
-  notify("Teks WA disalin");
+  notify(copiedMsg);
 }
+
 function Result({
   items,
   settings,
@@ -53,13 +65,24 @@ function Result({
   settings: Settings;
   close: () => void;
 }) {
+  const { t } = useI18n();
   const [paper, set] = useState("A4");
   return (
-    <Modal title="Cetak Voucher" close={close}>
+    <Modal title={t("printVouchersTitle")} close={close}>
       <div className="actions print-actions">
-        <button onClick={() => copy(items, settings.businessName)}>
+        <button
+          onClick={() =>
+            copyWa(
+              items,
+              settings.businessName,
+              t("minUnit"),
+              t("waLoginHint"),
+              t("waCopied"),
+            )
+          }
+        >
           <Copy />
-          Salin Teks WA
+          {t("copyWaText")}
         </button>
         {["58mm", "80mm", "A4"].map((size) => (
           <button
@@ -69,8 +92,7 @@ function Result({
               window.print();
             }}
           >
-            Cetak {size === "A4" ? "Kertas " : "Thermal "}
-            {size}
+            {size === "A4" ? t("printPaperA4") : `${t("printThermal")} ${size}`}
           </button>
         ))}
       </div>
@@ -92,7 +114,7 @@ function Result({
               <strong>{money(v.priceIdr)}</strong>
             </div>
             <div className="ticket-code">
-              <span>Kode WiFi</span>
+              <span>{t("wifiCode")}</span>
               <code
                 style={{ "--digits": v.code.length } as React.CSSProperties}
                 className={v.code.length > 14 ? "long-code" : undefined}
@@ -100,13 +122,13 @@ function Result({
                 {v.code}
               </code>
               <b>
-                {v.packageName} · {v.durationMinutes} menit
+                {v.packageName} · {v.durationMinutes} {t("minUnit")}
               </b>
             </div>
-            <p>Masukkan kode di atas sebagai nama pengguna dan kata sandi.</p>
+            <p>{t("ticketHint")}</p>
             {settings.note && <p>{settings.note}</p>}
             <footer>
-              Dicetak melalui <strong className="thermal-brand">Netvoy</strong>
+              {t("printedVia")} <strong className="thermal-brand">Netvoy</strong>
               <Image
                 src="/icons/netvoy.png"
                 width={76}
@@ -122,7 +144,9 @@ function Result({
     </Modal>
   );
 }
+
 export default function Page() {
+  const { lang, t } = useI18n();
   const [devices] = useData<Device[]>("routers"),
     [plans] = useData<Plan[]>("packages"),
     [settings] = useData<Settings>("settings");
@@ -148,17 +172,17 @@ export default function Page() {
   ));
   return (
     <>
-      <h1>Voucher</h1>
+      <h1>{t("navVouchers")}</h1>
       <section className="panel generator">
         <header>
-          <h2>Buat Voucher</h2>
+          <h2>{t("createVoucher")}</h2>
           {chosen &&
             !!devices?.length &&
             Number.isInteger(count) &&
             count >= 1 &&
             count <= 100 && (
               <span className="total">
-                Total{" "}
+                {t("totalLabel")}{" "}
                 <code key={chosen.id + count}>
                   {money(chosen.priceIdr * count)}
                 </code>
@@ -167,12 +191,15 @@ export default function Page() {
         </header>
         {!devices?.length || !active?.length ? (
           <p>
-            Siapkan <Link href="/routers">perangkat</Link> dan{" "}
-            <Link href="/packages">paket aktif</Link> terlebih dahulu.
+            {t("prepareFirstPrefix")}{" "}
+            <Link href="/routers">{t("deviceLink")}</Link>{" "}
+            {t("prepareFirstMid")}{" "}
+            <Link href="/packages">{t("activePackageLink")}</Link>{" "}
+            {t("prepareFirstSuffix")}
           </p>
         ) : (
           <Form
-            label="Buat Sekarang"
+            label={t("createNow")}
             submit={async (d) => {
               set(
                 await api<Voucher[]>("vouchers/generate", {
@@ -185,13 +212,13 @@ export default function Page() {
           >
             <div className="fields">
               <label>
-                Router
+                {t("routerLabel")}
                 <select name="routerId" required>
                   {routers}
                 </select>
               </label>
               <label>
-                Paket
+                {t("packageLabel")}
                 <select
                   name="packageId"
                   required
@@ -205,7 +232,7 @@ export default function Page() {
                 </select>
               </label>
               <label>
-                Jumlah
+                {t("countLabel")}
                 <input
                   name="count"
                   onChange={(e) => setCount(e.target.valueAsNumber)}
@@ -223,43 +250,43 @@ export default function Page() {
                 </datalist>
               </label>
               <label>
-                Awalan (opsional)
+                {t("prefixLabel")}
                 <input name="prefix" maxLength={10} placeholder="NV-" />
               </label>
             </div>
           </Form>
         )}
       </section>
-      <section className="panel ledger" aria-label="Daftar Voucher">
+      <section className="panel ledger" aria-label={t("navVouchers")}>
         <div className="tabs">
-          {Object.entries(tabs).map(([key, label]) => (
+          {tabKeys.map(([key, dictKey]) => (
             <button
               key={key}
               aria-pressed={key === filters.status}
               onClick={() => filter({ ...filters, status: key })}
             >
-              {label}
+              {t(dictKey)}
             </button>
           ))}
         </div>
         <div className="fields">
           <input
-            aria-label="Cari kode"
-            placeholder="Cari kode"
+            aria-label={t("searchCodePlaceholder")}
+            placeholder={t("searchCodePlaceholder")}
             onChange={(e) => filter({ ...filters, q: e.target.value })}
           />
           <select
-            aria-label="Filter router"
+            aria-label={t("allRouters")}
             onChange={(e) => filter({ ...filters, routerId: e.target.value })}
           >
-            <option value="">Semua router</option>
+            <option value="">{t("allRouters")}</option>
             {routers}
           </select>
           <select
-            aria-label="Filter paket"
+            aria-label={t("allPackages")}
             onChange={(e) => filter({ ...filters, packageId: e.target.value })}
           >
-            <option value="">Semua paket</option>
+            <option value="">{t("allPackages")}</option>
             {plans?.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -267,7 +294,7 @@ export default function Page() {
             ))}
           </select>
         </div>
-        {list?.length === 0 && <p>Tidak ada voucher.</p>}
+        {list?.length === 0 && <p>{t("noVouchers")}</p>}
         {list?.map((v) => (
           <article key={v.id}>
             <div>
@@ -279,22 +306,34 @@ export default function Page() {
                 {v.routerName} · {v.packageName} ·{" "}
                 <code>{money(v.priceIdr)}</code>
                 {v.status === "active" && v.remainingSeconds !== null
-                  ? " · Sisa " + remaining(v.remainingSeconds)
+                  ? ` · ${t("remainingPrefix")} ${remaining(v.remainingSeconds, lang as Lang)}`
                   : ""}
               </p>
             </div>
             <div className="actions">
               <button
-                aria-label="Salin"
-                title="Salin"
-                onClick={() => copy([v], settings?.businessName ?? "Hotspot")}
+                aria-label={t("copy")}
+                title={t("copy")}
+                onClick={() =>
+                  copyWa(
+                    [v],
+                    settings?.businessName ?? "Hotspot",
+                    t("minUnit"),
+                    t("waLoginHint"),
+                    t("waCopied"),
+                  )
+                }
               >
                 <Copy />
-                <span>Salin</span>
+                <span>{t("copy")}</span>
               </button>
-              <button aria-label="Cetak" title="Cetak" onClick={() => set([v])}>
+              <button
+                aria-label={t("print")}
+                title={t("print")}
+                onClick={() => set([v])}
+              >
                 <Printer />
-                <span>Cetak</span>
+                <span>{t("print")}</span>
               </button>
               {v.adapterType === "mock" && v.status === "unused" && (
                 <button
@@ -305,7 +344,7 @@ export default function Page() {
                     })
                   }
                 >
-                  Simulasi Login
+                  {t("simulateLogin")}
                 </button>
               )}
               {["unused", "active"].includes(v.status) && (
@@ -313,14 +352,14 @@ export default function Page() {
                   className="danger"
                   onClick={() =>
                     act(async () => {
-                      if (confirm("Cabut " + v.code + "?")) {
+                      if (confirm(`${t("confirmRevoke")} ${v.code}?`)) {
                         await api("vouchers/" + v.id + "/revoke", {});
                         reload();
                       }
                     })
                   }
                 >
-                  Cabut
+                  {t("revoke")}
                 </button>
               )}
             </div>

@@ -113,8 +113,8 @@ try {
   await fill("businessName", "Warung Uji");
   await fill("username", "uji");
   await fill("password", password);
-  await click("Buat Akun Admin");
-  await visible("Halo, Warung Uji");
+  await click("Create Admin Account");
+  await visible("Hello, Warung Uji");
   await checkLogo("netvoy");
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
@@ -129,7 +129,13 @@ try {
   const cookie = (await ctx.cookies()).find((c) => c.name === "netvoy_session");
   assert(cookie.httpOnly && cookie.sameSite === "Lax");
   assert.equal(await theme(), "dark");
-  await click("Keluar");
+  await click("Switch to Indonesian");
+  await visible("Halo, Warung Uji");
+  await page.reload();
+  await visible("Halo, Warung Uji");
+  await click("Ganti ke Bahasa Inggris");
+  await visible("Hello, Warung Uji");
+  await click("Log out");
   await page.waitForURL("**/login");
   assert.equal(await theme(), "dark");
   await page.goto("/vouchers");
@@ -142,15 +148,15 @@ try {
   );
   await fill("username", "uji");
   await fill("password", password);
-  await click("Tampilkan kata sandi");
+  await click("Show password");
   assert.equal(await page.locator("#password").getAttribute("type"), "text");
-  await click("Sembunyikan kata sandi");
-  await click("Masuk");
-  await visible("Halo, Warung Uji");
+  await click("Hide password");
+  await click("Sign In");
+  await visible("Hello, Warung Uji");
   await checkLogo("netvoy");
   console.log("Setup, login, proteksi OK");
-  await link("Perangkat");
-  await click("+ Tambah Perangkat");
+  await link("Devices");
+  await click("+ Add Device");
   assert.equal(
     await page
       .locator("dialog")
@@ -158,10 +164,10 @@ try {
     "enter",
   );
   await fill("name", "Pusat");
-  await click("Simpan");
-  await click("Tes Koneksi");
-  await click("Cek Kondisi");
-  await visible("Tegangan aki");
+  await click("Save");
+  await click("Test Connection");
+  await click("Check Health");
+  await visible("Battery voltage");
   await page
     .getByRole("status")
     .filter({ hasText: "Simulasi terhubung" })
@@ -195,9 +201,9 @@ try {
     (await api.delete("/api/routers/" + real.data.id)).status(),
     200,
   );
-  await link("Paket");
+  await link("Packages");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await click("+ Tambah Paket");
+  await click("+ Add Package");
   assert.equal(
     await page
       .locator("dialog")
@@ -207,7 +213,7 @@ try {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await fill("name", "Satu Jam");
   await fill("priceIdr", "3000");
-  await click("Simpan");
+  await click("Save");
   await visible("Satu Jam");
   const [p] = await get("packages");
   for (const count of [0, 101])
@@ -221,22 +227,22 @@ try {
       ).status(),
       400,
     );
-  await link("Voucher");
+  await link("Vouchers");
   await fill("count", "5");
   await fill("prefix", "NV-");
   assert.equal(await page.locator(".total code").textContent(), "Rp 15.000");
-  await click("Buat Sekarang");
-  await visible("Cetak Voucher");
+  await click("Create Now");
+  await visible("Print Vouchers");
   const list = await get("vouchers");
   assert.equal(new Set(list.map((v) => v.code)).size, 5);
-  await click("Salin Teks WA");
+  await click("Copy WA Text");
   await page.waitForFunction(async () =>
     (await navigator.clipboard.readText()).includes("Rp 3.000"),
   );
   const clip = await page.evaluate(() => navigator.clipboard.readText());
   assert(list.every((v) => clip.includes(v.code)));
   for (const size of ["58mm", "80mm", "A4"]) {
-    await click("Cetak " + (size === "A4" ? "Kertas " : "Thermal ") + size);
+    await click(size === "A4" ? "Print A4 Sheet" : "Print Thermal " + size);
     await page.emulateMedia({ media: "print" });
     assert(await page.evaluate(() => window.printed));
     assert.equal(await page.locator(".sheet section:visible").count(), 5);
@@ -266,39 +272,39 @@ try {
     await page.emulateMedia({ media: "screen" });
   }
   console.log("Router, paket, 5 voucher, WA, PDF 58/80/A4 OK");
-  await click("Tutup");
-  await click("Simulasi Login");
+  await click("Close");
+  await click("Simulate Login");
   await page
-    .getByText(/Sisa .*menit/)
+    .getByText(/Left .*min/)
     .first()
     .waitFor();
-  await link("Perangkat");
-  await click("Lihat User Aktif");
+  await link("Devices");
+  await click("View Active Users");
   await visible(list[0].code);
-  await click("Putus");
-  await visible("Tidak ada user aktif.");
-  await click("Tutup");
-  await link("Voucher");
-  await click("Cabut");
+  await click("Disconnect");
+  await visible("No active users.");
+  await click("Close");
+  await link("Vouchers");
+  await click("Revoke");
   await page.locator("article .revoked").waitFor();
-  await click("Dicabut");
+  await click("Revoked");
   await page.locator("article .revoked").waitFor();
   assert.equal((await get("vouchers?status=expired")).length, 1);
-  await link("Ringkasan");
+  await link("Overview");
   await visible("5 pcs");
   await visible("Rp 15.000");
-  await link("Laporan");
-  await visible("5 transaksi");
-  await click("7 Hari");
+  await link("Reports");
+  await visible("5 transactions");
+  await click("7 Days");
   const downloading = page.waitForEvent("download");
-  await link("Unduh CSV");
+  await link("Download CSV");
   const csv = readFileSync(await (await downloading).path(), "utf8");
   assert.equal(csv.split("\r\n").length, 6);
   assert.equal((await get("reports/sales")).total, 15000);
   assert(list.every((v) => csv.includes(v.code)));
-  await link("Pengaturan");
+  await link("Settings");
   await fill("note", "Terima kasih");
-  await click("Simpan");
+  await click("Save");
   await page.waitForFunction(
     async () =>
       (await (await fetch("/api/settings")).json()).data.note ===
@@ -308,11 +314,11 @@ try {
   await checkLogo("orbit");
   assert.equal(await theme(), "dark");
   for (const name of [
-    "Ringkasan",
-    "Voucher",
-    "Paket",
-    "Perangkat",
-    "Laporan",
+    "Overview",
+    "Vouchers",
+    "Packages",
+    "Devices",
+    "Reports",
   ]) {
     await link(name);
     await page
@@ -329,13 +335,13 @@ try {
       name,
     );
   }
-  await link("Voucher");
+  await link("Vouchers");
   await fill("count", "100");
   await fill("prefix", "NV-");
-  await click("Buat Sekarang");
-  await visible("Cetak Voucher");
+  await click("Create Now");
+  await visible("Print Vouchers");
   assert.equal(await page.locator(".sheet section").count(), 100);
-  await click("Cetak Kertas A4");
+  await click("Print A4 Sheet");
   await page.emulateMedia({ media: "print" });
   assert.equal(await page.locator("aside:visible,button:visible").count(), 0);
   const batch = await page.pdf({ preferCSSPageSize: true });

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useData } from "@/components/ui";
 import { money } from "@/components/api";
 import type { Sales } from "@/lib/models";
+import { useI18n } from "@/lib/i18n";
+
 function day(offset = 0) {
   const date = new Date();
   date.setDate(date.getDate() - offset);
@@ -12,7 +14,9 @@ function day(offset = 0) {
     String(date.getDate()).padStart(2, "0"),
   ].join("-");
 }
+
 export default function Page() {
+  const { t } = useI18n();
   const [from, start] = useState(day()),
     [to, end] = useState(day());
   const range = "?from=" + from + "&to=" + to,
@@ -21,10 +25,10 @@ export default function Page() {
   return (
     <>
       <header>
-        <h1>Laporan</h1>
+        <h1>{t("navReports")}</h1>
         {valid && (
           <a className="primary" download href={"/api/reports/export" + range}>
-            Unduh CSV
+            {t("downloadCsv")}
           </a>
         )}
       </header>
@@ -39,13 +43,13 @@ export default function Page() {
                 end(day());
               }}
             >
-              {n === 1 ? "Hari Ini" : n + " Hari"}
+              {n === 1 ? t("today") : n === 7 ? t("days7") : t("days30")}
             </button>
           ))}
         </div>
         <div className="fields">
           <label>
-            Dari
+            {t("fromLabel")}
             <input
               type="date"
               value={from}
@@ -53,7 +57,7 @@ export default function Page() {
             />
           </label>
           <label>
-            Sampai
+            {t("toLabel")}
             <input
               type="date"
               value={to}
@@ -61,21 +65,23 @@ export default function Page() {
             />
           </label>
         </div>
-        {!valid && <p role="alert">Periksa rentang tanggal.</p>}
+        {!valid && <p role="alert">{t("checkDateRange")}</p>}
       </section>
       {data && valid && (
         <section className="panel">
           <header>
-            <h2>{data.count} transaksi</h2>
+            <h2>
+              {data.count} {t("transactionsSuffix")}
+            </h2>
             <code>{money(data.total)}</code>
           </header>
           <div className="overflow-auto">
             <table>
               <thead>
                 <tr>
-                  <th>Paket</th>
-                  <th>Terjual</th>
-                  <th>Pendapatan</th>
+                  <th>{t("packageLabel")}</th>
+                  <th>{t("soldCol")}</th>
+                  <th>{t("revenueCol")}</th>
                 </tr>
               </thead>
               <tbody>

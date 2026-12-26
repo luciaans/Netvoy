@@ -4,6 +4,7 @@ import { Metrics, useData } from "@/components/ui";
 import { money } from "@/components/api";
 import type { Summary } from "@/lib/models";
 import { ArrowRight, ArrowUpRight, Plus, RefreshCw } from "lucide-react";
+import { useI18n } from "@/lib/i18n";
 
 const TICKS = 31;
 const GAUGE_ARC = "M30 125 A90 90 0 0 1 210 125";
@@ -20,6 +21,7 @@ const TICK_LINES = Array.from({ length: TICKS }, (_, i) => {
 });
 
 function HealthGauge({ score }: { score: number }) {
+  const { t } = useI18n();
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
   const lit = clamped > 0 ? Math.round((clamped / 100) * (TICKS - 1)) : -1;
   const angle = Math.PI - (clamped / 100) * Math.PI;
@@ -30,16 +32,16 @@ function HealthGauge({ score }: { score: number }) {
       <svg
         viewBox="0 0 240 136"
         role="img"
-        aria-label={`Skor kesehatan jaringan ${clamped} dari 100`}
+        aria-label={`${t("networkHealth")} ${clamped} ${t("of100Points")}`}
       >
         <g>
-          {TICK_LINES.map((t, i) => (
+          {TICK_LINES.map((tLine, i) => (
             <line
               key={i}
-              x1={t.x1}
-              y1={t.y1}
-              x2={t.x2}
-              y2={t.y2}
+              x1={tLine.x1}
+              y1={tLine.y1}
+              x2={tLine.x2}
+              y2={tLine.y2}
               stroke="#ededeb"
               strokeWidth={2}
               strokeLinecap="round"
@@ -75,18 +77,19 @@ function HealthGauge({ score }: { score: number }) {
       </svg>
       <div className="cb-gauge-val">
         <b>{clamped}</b>
-        <small>dari 100 poin</small>
+        <small>{t("of100Points")}</small>
       </div>
     </div>
   );
 }
 
 export default function Page() {
+  const { t } = useI18n();
   const [s, reload, loading] = useData<Summary>("dashboard/summary", 30000);
   if (!s)
     return (
       <p role="status" className="loading">
-        Memeriksa jaringan…
+        {t("checkingNetwork")}
       </p>
     );
   const totalDev = s.devices.length;
@@ -97,12 +100,12 @@ export default function Page() {
     ? Math.max(0, Math.round((online / totalDev) * 100 - warnings * 15))
     : 0;
   const healthNote = !totalDev
-    ? ["Belum ada perangkat", "Tambahkan router pertama Anda untuk mulai memantau jaringan."]
+    ? [t("healthNoDevTitle"), t("healthNoDevDesc")]
     : score >= 90
-      ? ["Jaringan prima", "Semua perangkat terhubung normal tanpa gangguan tegangan."]
+      ? [t("healthGoodTitle"), t("healthGoodDesc")]
       : score >= 60
-        ? ["Perlu perhatian", "Ada perangkat dengan tegangan lemah atau belum aktif."]
-        : ["Perlu tindakan", "Sebagian besar perangkat sedang offline atau bermasalah."];
+        ? [t("healthWarnTitle"), t("healthWarnDesc")]
+        : [t("healthBadTitle"), t("healthBadDesc")];
 
   const barHeights = [
     Math.max(24, Math.min(100, s.month ? Math.round((s.month / Math.max(s.month, 1)) * 65) : 35)),
@@ -115,31 +118,33 @@ export default function Page() {
     <>
       <header className="overview">
         <div>
-          <h1>Ringkasan</h1>
-          <p>Halo, {s.businessName}</p>
+          <h1>{t("navOverview")}</h1>
+          <p>
+            {t("hello")}, {s.businessName}
+          </p>
         </div>
         <div className="actions">
-          <span className="cb-live-pill" title="User online saat ini">
+          <span className="cb-live-pill" title={t("onlineUsersTitle")}>
             <span className="cb-ping" aria-hidden="true" />
             <span>
-              <code>{s.active}</code> online
+              <code>{s.active}</code> {t("onlineWord")}
             </span>
           </span>
           <Link className="primary" href="/vouchers">
             <Plus />
-            Buat Voucher
+            {t("createVoucher")}
           </Link>
         </div>
       </header>
 
-      <section className="cb-kpi-grid" aria-label="Ringkasan angka">
+      <section className="cb-kpi-grid" aria-label={t("navOverview")}>
         <article className="cb-tile cb-t1">
-          <h2>Pemasukan hari ini</h2>
+          <h2>{t("kpiTodayRevenue")}</h2>
           <div className="cb-tile-body">
             <div>
               <code>{money(s.today.total)}</code>
               <small>
-                Bulan ini <code>{money(s.month)}</code>
+                {t("thisMonth")} <code>{money(s.month)}</code>
               </small>
             </div>
             <div className="cb-mini-bars" aria-hidden="true">
@@ -151,17 +156,19 @@ export default function Page() {
             </div>
           </div>
           <Link href="/reports" className="cb-tile-foot">
-            Lihat laporan
+            {t("seeReports")}
             <ArrowRight aria-hidden="true" />
           </Link>
         </article>
 
         <article className="cb-tile cb-t2">
-          <h2>Voucher terjual hari ini</h2>
+          <h2>{t("kpiVouchersSold")}</h2>
           <div className="cb-tile-body">
             <div>
               <code>{s.today.count} pcs</code>
-              <small>{s.today.packages.length} paket terjual</small>
+              <small>
+                {s.today.packages.length} {t("packagesSoldSuffix")}
+              </small>
             </div>
             <svg viewBox="0 0 84 40" className="cb-spark" aria-hidden="true">
               <path
@@ -176,17 +183,17 @@ export default function Page() {
             </svg>
           </div>
           <Link href="/vouchers" className="cb-tile-foot">
-            Buat voucher
+            {t("createVoucher")}
             <ArrowRight aria-hidden="true" />
           </Link>
         </article>
 
         <article className="cb-tile cb-t3">
-          <h2>User aktif</h2>
+          <h2>{t("kpiActiveUsers")}</h2>
           <div className="cb-tile-body">
             <div>
               <code>{s.active}</code>
-              <small>Sedang terkoneksi</small>
+              <small>{t("currentlyConnected")}</small>
             </div>
             <div className="cb-eq" aria-hidden="true">
               {eqHeights.map((v, i) => (
@@ -197,19 +204,21 @@ export default function Page() {
             </div>
           </div>
           <Link href="/routers" className="cb-tile-foot">
-            Lihat perangkat
+            {t("seeDevices")}
             <ArrowRight aria-hidden="true" />
           </Link>
         </article>
 
         <article className="cb-tile cb-t4">
-          <h2>Router online</h2>
+          <h2>{t("kpiRoutersOnline")}</h2>
           <div className="cb-tile-body">
             <div>
               <code>
                 {online} / {totalDev}
               </code>
-              <small>{onlinePct}% aktif</small>
+              <small>
+                {onlinePct}% {t("activeSuffix")}
+              </small>
             </div>
             <span className="cb-ring" aria-hidden="true">
               <svg viewBox="0 0 44 44">
@@ -237,16 +246,16 @@ export default function Page() {
             </span>
           </div>
           <Link href="/routers" className="cb-tile-foot">
-            Kelola perangkat
+            {t("manageDevices")}
             <ArrowRight aria-hidden="true" />
           </Link>
         </article>
       </section>
 
       <div className="monitor">
-        <section className="cb-ocean" aria-label="Kesehatan jaringan">
+        <section className="cb-ocean" aria-label={t("networkHealth")}>
           <header>
-            <h2>Kesehatan jaringan</h2>
+            <h2>{t("networkHealth")}</h2>
           </header>
           <HealthGauge score={score} />
           <div className="cb-ocean-note">
@@ -254,17 +263,17 @@ export default function Page() {
             <p>{healthNote[1]}</p>
           </div>
           <Link href="/routers" className="cb-ocean-link">
-            Kelola perangkat
+            {t("manageDevices")}
             <ArrowRight aria-hidden="true" />
           </Link>
         </section>
 
         <section className="panel nodes">
           <header>
-            <h2>Status perangkat</h2>
+            <h2>{t("deviceStatus")}</h2>
             <button disabled={loading} onClick={reload}>
               <RefreshCw className={loading ? "spin" : ""} />
-              Perbarui
+              {t("refresh")}
             </button>
           </header>
           {s.devices.map((r) => (
@@ -274,15 +283,15 @@ export default function Page() {
           ))}
           {!s.devices.length && (
             <p>
-              Belum ada router. <Link href="/routers">Tambah perangkat</Link>
+              {t("noRoutersYet")} <Link href="/routers">{t("addDeviceLink")}</Link>
             </p>
           )}
         </section>
 
         <section className="panel breakdown">
           <header>
-            <h2>Penjualan hari ini</h2>
-            <Link href="/reports" aria-label="Buka laporan">
+            <h2>{t("todaysSales")}</h2>
+            <Link href="/reports" aria-label={t("openReports")}>
               <ArrowUpRight />
             </Link>
           </header>
@@ -295,10 +304,12 @@ export default function Page() {
               <div className="track">
                 <i style={{ width: (100 * p.count) / s.today.count + "%" }} />
               </div>
-              <small>{p.count} voucher</small>
+              <small>
+                {p.count} {t("vouchersCountSuffix")}
+              </small>
             </article>
           ))}
-          {!s.today.count && <p>Belum ada voucher terjual hari ini.</p>}
+          {!s.today.count && <p>{t("noVouchersSoldToday")}</p>}
         </section>
       </div>
     </>
