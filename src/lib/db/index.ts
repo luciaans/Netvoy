@@ -2,16 +2,34 @@ import Database from "better-sqlite3";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { schema } from "./schema";
-let connection: Database.Database;
+let connection: Database.Database | undefined;
+export function dbPath() {
+  return process.env.NETVOY_DB_PATH || "./data/netvoy.db";
+}
+export function closeDb() {
+  if (connection) {
+    connection.close();
+    connection = undefined;
+  }
+}
 export function db() {
   if (!connection) {
-    const path = process.env.NETVOY_DB_PATH || "./data/netvoy.db";
+    const path = dbPath();
     mkdirSync(dirname(path), { recursive: true });
     const sql = new Database(path);
     sql.exec(
       "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;",
     );
     sql.exec(schema);
+    const cols = sql
+      .prepare<[], { name: string }>("PRAGMA table_info(admins)")
+      .all()
+      .map((c) => c.name);
+    if (!cols.includes("role")) {
+      sql.exec(
+        "ALTER TABLE admins ADD COLUMN role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'cashier'))",
+      );
+    }
     connection = sql;
   }
   return connection;

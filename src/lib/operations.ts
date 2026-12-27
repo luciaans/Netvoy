@@ -1,9 +1,14 @@
+import { randomUUID } from "node:crypto";
 import { check, db, rows, run, settings, setting, Failure } from "./db";
 import { field } from "./input";
 import { devices, health, routers } from "./routers";
 import { packages, vouchers } from "./vouchers";
 import type { Sales } from "./models";
 import { buildPortalHtml } from "./portal";
+import { createBackupBuffer, getBackupInfo } from "./backup";
+import { encrypt, hash } from "./crypto";
+import type { SessionUser } from "./auth";
+import { sendTestTelegram } from "./alerts";
 const source =
   " FROM transactions t JOIN vouchers v ON v.id=t.voucher_id WHERE date(t.created_at,'localtime') BETWEEN ? AND ?";
 function sales(from: string, to: string): Sales {
@@ -59,18 +64,87 @@ export async function operations(
   path: string[],
   b: Record<string, unknown>,
   q: URLSearchParams,
+  actor: SessionUser,
 ) {
   const [resource, id, action] = path;
   check(path.length <= 3);
+  const isAdmin = actor.role === "admin";
   run(
     "UPDATE vouchers SET status='expired' WHERE status='active' AND expires_at<=datetime('now')",
   );
-  if (resource === "routers") return routers(method, id, action, b);
-  if (resource === "packages" && !action) return packages(method, id, b);
+  if (resource === "routers") {
+    check(
+      isAdmin || (method === "GET" && !id && !action),
+      "Hanya admin",
+      403,
+    );
+    return routers(method, id, action, b);
+  }
+  if (resource === "packages" && !action) {
+    check(isAdmin || (method === "GET" && !id), "Hanya admin", 403);
+    return packages(method, id, b);
+  }
   if (resource === "vouchers") return vouchers(method, id, action, b, q);
+  if (resource === "operators") {
+    check(isAdmin, "Hanya admin", 403);
+    if (method === "GET" && !id)
+      return rows<{
+        id: string;
+        username: string;
+        role: "admin" | "cashier";
+        createdAt: string;
+      }>(
+        "SELECT id,username,role,created_at createdAt FROM admins ORDER BY created_at ASC",
+      );
+    if (method === "POST" && !id) {
+      const username = field(b.username),
+        password = field(b.password, true),
+        role = b.role === "admin" ? "admin" : "cashier";
+      check(password.length >= 8, "Kata sandi minimal 8 karakter");
+      check(
+        !rows("SELECT 1 FROM admins WHERE username=?", username).length,
+        "Nama pengguna sudah digunakan",
+        409,
+      );
+      const newId = randomUUID();
+      run(
+        "INSERT INTO admins(id,username,password_hash,role) VALUES(?,?,?,?)",
+        newId,
+        username,
+        hash(password),
+        role,
+      );
+      return rows(
+        "SELECT id,username,role,created_at createdAt FROM admins WHERE id=?",
+        newId,
+      )[0];
+    }
+    if (method === "DELETE" && id) {
+      check(id !== actor.id, "Tidak bisa menghapus akun sendiri");
+      const [target] = rows<{ role: string }>(
+        "SELECT role FROM admins WHERE id=?",
+        id,
+      );
+      check(target, "Operator tidak ditemukan", 404);
+      if (target.role === "admin") {
+        const adminCount =
+          rows<{ n: number }>(
+            "SELECT count(*) n FROM admins WHERE role='admin'",
+          )[0]?.n ?? 0;
+        check(adminCount > 1, "Minimal harus ada 1 admin");
+      }
+      run("DELETE FROM admins WHERE id=?", id);
+      return { deleted: true };
+    }
+  }
   const route = method + " " + path.join("/");
-  if (route === "GET settings") return settings();
+  if (route === "GET settings") {
+    const s = settings();
+    const { telegramBotTokenEncrypted, ...pub } = s;
+    return { ...pub, telegramConfigured: !!telegramBotTokenEncrypted };
+  }
   if (route === "PATCH settings") {
+    check(isAdmin, "Hanya admin", 403);
     db().transaction(() => {
       if (b.businessName !== undefined)
         setting("businessName", field(b.businessName));
@@ -88,10 +162,49 @@ export async function operations(
         );
       if (b.portalTheme === "dark" || b.portalTheme === "light")
         setting("portalTheme", b.portalTheme);
+      if (b.voltageThreshold !== undefined) {
+        const v = Number(b.voltageThreshold);
+        check(
+          Number.isFinite(v) && v >= 5 && v <= 60,
+          "Ambang tegangan harus antara 5–60 V",
+        );
+        setting("voltageThreshold", String(v));
+      }
+      if (b.alertsEnabled !== undefined)
+        setting("alertsEnabled", b.alertsEnabled === "1" || b.alertsEnabled === true ? "1" : "0");
+      if (b.telegramChatId !== undefined)
+        setting(
+          "telegramChatId",
+          b.telegramChatId === "" ? "" : field(b.telegramChatId),
+        );
+      if (typeof b.telegramBotToken === "string" && b.telegramBotToken.trim())
+        setting("telegramBotTokenEncrypted", encrypt(field(b.telegramBotToken, true)));
     })();
-    return settings();
+    const s = settings();
+    const { telegramBotTokenEncrypted, ...pub } = s;
+    return { ...pub, telegramConfigured: !!telegramBotTokenEncrypted };
+  }
+  if (route === "POST alerts/test") {
+    check(isAdmin, "Hanya admin", 403);
+    return sendTestTelegram();
+  }
+  if (route === "GET backup/info") {
+    check(isAdmin, "Hanya admin", 403);
+    return getBackupInfo();
+  }
+  if (route === "GET backup/download") {
+    check(isAdmin, "Hanya admin", 403);
+    const { buffer, filename } = createBackupBuffer();
+    return new Response(new Uint8Array(buffer), {
+      headers: {
+        "Content-Type": "application/x-sqlite3",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
+      },
+    });
   }
   if (route === "GET portal/download") {
+    check(isAdmin, "Hanya admin", 403);
     const s = settings();
     const activePlans = rows<{
       name: string;

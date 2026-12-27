@@ -318,6 +318,84 @@ try {
       portalHtml.includes("Warung Uji") &&
       portalHtml.includes("Satu Jam"),
   );
+  const backupInfo = await get("backup/info");
+  assert.equal(backupInfo.counts.vouchers, 5);
+  const backupRes = await api.get("/api/backup/download");
+  assert.equal(backupRes.status(), 200);
+  const backupBuf = await backupRes.body();
+  assert(backupBuf.subarray(0, 15).toString("ascii") === "SQLite format 3");
+  const badRestore = await api.post("/api/backup/restore", {
+    data: Buffer.from("not-a-sqlite-file"),
+  });
+  assert.equal(badRestore.status(), 400);
+  await fill("note", "Sementara");
+  await click("Save");
+  await page.waitForFunction(
+    async () =>
+      (await (await fetch("/api/settings")).json()).data.note === "Sementara",
+  );
+  const goodRestore = await api.post("/api/backup/restore", {
+    multipart: {
+      file: {
+        name: "netvoy-backup.db",
+        mimeType: "application/x-sqlite3",
+        buffer: backupBuf,
+      },
+    },
+  });
+  assert.equal(goodRestore.status(), 200);
+  assert.equal((await get("settings")).note, "Terima kasih");
+  const cashierPass = randomUUID();
+  const opRes = await post("operators", {
+    username: "kasir1",
+    password: cashierPass,
+    role: "cashier",
+  });
+  assert.equal(opRes.status(), 200);
+  const opsList = await get("operators");
+  assert(
+    opsList.some((o) => o.username === "kasir1" && o.role === "cashier") &&
+      !JSON.stringify(opsList).includes("password"),
+  );
+  const cashierId = opsList.find((o) => o.username === "kasir1").id;
+  const selfId = opsList.find((o) => o.username === "uji").id;
+  assert.equal((await api.delete("/api/operators/" + selfId)).status(), 400);
+  assert.equal(
+    (await post("auth/login", { username: "kasir1", password: cashierPass }))
+      .status(),
+    200,
+  );
+  assert.equal((await post("packages", { name: "X", durationMinutes: 60, priceIdr: 1000 })).status(), 403);
+  assert.equal((await post("routers", { name: "X", adapterType: "mock" })).status(), 403);
+  assert.equal((await api.get("/api/backup/download")).status(), 403);
+  assert.equal((await api.get("/api/operators")).status(), 403);
+  assert.equal(
+    (
+      await post("vouchers/generate", {
+        routerId: r.id,
+        packageId: p.id,
+        count: 1,
+      })
+    ).status(),
+    200,
+  );
+  assert.equal(
+    (await post("auth/login", { username: "uji", password })).status(),
+    200,
+  );
+  assert.equal((await api.delete("/api/operators/" + cashierId)).status(), 200);
+  const secretToken = "999999:SECRET-TOKEN-DO-NOT-LEAK";
+  await api.patch("/api/settings", {
+    data: { voltageThreshold: "15", telegramBotToken: secretToken },
+  });
+  const sAfter = await get("settings");
+  assert(
+    sAfter.telegramConfigured === true &&
+      !JSON.stringify(sAfter).includes(secretToken),
+  );
+  assert.equal((await get("routers/" + r.id + "/health")).status, "warning");
+  await api.patch("/api/settings", { data: { voltageThreshold: "11.5" } });
+  assert.equal((await get("routers/" + r.id + "/health")).status, "online");
   await page.setViewportSize({ width: 360, height: 740 });
   await checkLogo("orbit");
   assert.equal(await theme(), "dark");

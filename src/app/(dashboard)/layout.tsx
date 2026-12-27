@@ -13,7 +13,7 @@ export default async function Layout({
   return (
     <>
       <DotField />
-      <Nav />
+      <Nav role={session.user!.role} />
       <main className="workspace">{children}</main>
     </>
   );

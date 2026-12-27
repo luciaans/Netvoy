@@ -14,6 +14,7 @@ import Link from "next/link";
 import { api, act } from "./api";
 import { useEffect } from "react";
 import { useI18n, type DictKey } from "@/lib/i18n";
+import type { Role } from "@/lib/auth";
 import LangSwitch from "./LangSwitch";
 
 const menus: readonly [string, DictKey, typeof LayoutDashboard][] = [
@@ -24,7 +25,7 @@ const menus: readonly [string, DictKey, typeof LayoutDashboard][] = [
   ["/reports", "navReports", ChartColumn],
 ];
 
-export default function Nav() {
+export default function Nav({ role = "admin" }: { role?: Role }) {
   const path = usePathname();
   const { t } = useI18n();
   useEffect(() => {
@@ -32,7 +33,12 @@ export default function Nav() {
       navigator.serviceWorker.register("/sw.js");
   }, []);
 
-  const currentKey = menus.find((m) => m[0] === path)?.[1] ?? "navSettings";
+  const visibleMenus =
+    role === "cashier"
+      ? menus.filter(([href]) => ["/", "/vouchers", "/reports"].includes(href))
+      : menus;
+  const currentKey =
+    visibleMenus.find((m) => m[0] === path)?.[1] ?? "navSettings";
 
   return (
     <aside>
@@ -59,7 +65,7 @@ export default function Nav() {
       <b className="md:hidden">{t(currentKey)}</b>
 
       <nav aria-label="Main menu">
-        {menus.map(([href, key, Icon]) => (
+        {visibleMenus.map(([href, key, Icon]) => (
           <Link
             aria-current={path === href ? "page" : undefined}
             key={href}
@@ -72,14 +78,16 @@ export default function Nav() {
       </nav>
 
       <LangSwitch />
-      <Link
-        href="/settings"
-        aria-label={t("navSettings")}
-        aria-current={path === "/settings" ? "page" : undefined}
-      >
-        <Settings aria-hidden="true" />
-        <span>{t("navSettings")}</span>
-      </Link>
+      {role === "admin" && (
+        <Link
+          href="/settings"
+          aria-label={t("navSettings")}
+          aria-current={path === "/settings" ? "page" : undefined}
+        >
+          <Settings aria-hidden="true" />
+          <span>{t("navSettings")}</span>
+        </Link>
+      )}
       <button
         type="button"
         aria-label={t("navLogout")}

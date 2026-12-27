@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Metrics, useData } from "@/components/ui";
 import { money } from "@/components/api";
 import type { Summary } from "@/lib/models";
-import { ArrowRight, ArrowUpRight, Plus, RefreshCw } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Plus, RefreshCw, TriangleAlert } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 
 const TICKS = 31;
@@ -95,6 +95,9 @@ export default function Page() {
   const totalDev = s.devices.length;
   const online = s.devices.filter((d) => d.online).length;
   const warnings = s.devices.filter((d) => d.status === "warning").length;
+  const troubled = s.devices.filter(
+    (d) => d.status === "offline" || d.status === "warning",
+  );
   const onlinePct = totalDev ? Math.round((online / totalDev) * 100) : 0;
   const score = totalDev
     ? Math.max(0, Math.round((online / totalDev) * 100 - warnings * 15))
@@ -136,6 +139,24 @@ export default function Page() {
           </Link>
         </div>
       </header>
+
+      {troubled.length > 0 && (
+        <section className="alert-banner" role="alert">
+          <TriangleAlert aria-hidden="true" />
+          <div>
+            <b>{t("alertBannerTitle")}</b>
+            <p>
+              {troubled
+                .map(
+                  (d) =>
+                    `${d.name} (${d.status === "offline" ? t("status_offline") : `${t("status_warning")} ${d.voltage ?? ""}V`})`,
+                )
+                .join(" · ")}
+            </p>
+          </div>
+          <Link href="/routers">{t("manageDevices")}</Link>
+        </section>
+      )}
 
       <section className="cb-kpi-grid" aria-label={t("navOverview")}>
         <article className="cb-tile cb-t1">

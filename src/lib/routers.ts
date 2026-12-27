@@ -5,6 +5,7 @@ import { field, numberField } from "./input";
 import { MockRouterAdapter } from "./adapters/mock";
 import { MikroTikRouterAdapter } from "./adapters/mikrotik";
 import type { Device, NodeHealth } from "./models";
+import { getVoltageThreshold, notifyStatusChange } from "./alerts";
 export function devices() {
   return rows<Device>(
     "SELECT id,name,location,adapter_type adapterType,host,port,username,use_tls useTls,is_primary isPrimary,status,last_seen_at lastSeenAt FROM routers ORDER BY is_primary DESC,name",
@@ -36,9 +37,10 @@ export async function health(r: Device): Promise<NodeHealth> {
     activeUsersCount: 0,
     uptimeText: null,
   }));
+  const threshold = getVoltageThreshold();
   const status = !h.online
     ? "offline"
-    : h.voltage !== null && h.voltage < 11.5
+    : h.voltage !== null && h.voltage < threshold
       ? "warning"
       : "online";
   run(
@@ -49,6 +51,7 @@ export async function health(r: Device): Promise<NodeHealth> {
     +h.online,
     r.id,
   );
+  void notifyStatusChange(r.name, r.status, status, h.voltage, threshold);
   return { ...r, ...h, status };
 }
 export async function routers(

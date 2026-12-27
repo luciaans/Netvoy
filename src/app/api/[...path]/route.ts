@@ -5,6 +5,7 @@ import { hash, verify, issue, lifetime } from "@/lib/crypto";
 import { db, rows, run, check, setting, Failure } from "@/lib/db";
 import { operations } from "@/lib/operations";
 import { field } from "@/lib/input";
+import { restoreBackupBuffer } from "@/lib/backup";
 
 async function handle(
   req: NextRequest,
@@ -29,6 +30,20 @@ async function handle(
         "Asal permintaan ditolak",
         403,
       );
+    if (route === "POST backup/restore") {
+      check(session.user?.role === "admin", "Hanya admin", 403);
+      const ct = req.headers.get("content-type") || "";
+      let bytes: Buffer;
+      if (ct.includes("multipart/form-data")) {
+        const form = await req.formData();
+        const file = form.get("file");
+        check(file instanceof File, "Pilih file database (.db)");
+        bytes = Buffer.from(await file.arrayBuffer());
+      } else {
+        bytes = Buffer.from(await req.arrayBuffer());
+      }
+      return ok(restoreBackupBuffer(bytes));
+    }
     const raw = req.method === "GET" ? "" : await req.text();
     check(raw.length < 16384);
     let body;
@@ -68,10 +83,11 @@ async function handle(
               409,
             );
             run(
-              "INSERT INTO admins(id,username,password_hash) VALUES(?,?,?)",
+              "INSERT INTO admins(id,username,password_hash,role) VALUES(?,?,?,?)",
               id,
               username,
               hash(password),
+              "admin",
             );
             setting("businessName", name);
           })
@@ -94,10 +110,12 @@ async function handle(
       path,
       body,
       req.nextUrl.searchParams,
+      session.user!,
     );
     return result instanceof Response ? result : ok(result);
   } catch (e) {
     const known = e instanceof Failure;
+    if (!known) console.error(e);
     return NextResponse.json(
       {
         ok: false,

@@ -34,6 +34,26 @@ export type Settings = {
   portalSubtitle?: string;
   portalContact?: string;
   portalTheme?: "dark" | "light";
+  voltageThreshold?: string;
+  alertsEnabled?: string;
+  telegramChatId?: string;
+  telegramConfigured?: boolean;
+};
+export type BackupInfo = {
+  sizeBytes: number;
+  counts: {
+    routers: number;
+    packages: number;
+    vouchers: number;
+    transactions: number;
+  };
+  lastBackupAt: string | null;
+};
+export type Operator = {
+  id: string;
+  username: string;
+  role: "admin" | "cashier";
+  createdAt: string;
 };
 export type Sales = {
   count: number;

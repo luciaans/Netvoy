@@ -1,9 +1,10 @@
 export const schema = `
--- 1. Akun Admin (Dibuat saat First-Run Setup)
+-- 1. Akun Admin & Operator (Dibuat saat First-Run Setup / Pengaturan)
 CREATE TABLE IF NOT EXISTS admins (
     id TEXT PRIMARY KEY,
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'admin' CHECK (role IN ('admin', 'cashier')),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

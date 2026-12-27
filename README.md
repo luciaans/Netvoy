@@ -24,11 +24,12 @@
 
 ## Key Features
 
-- **Local & Remote Ready (PWA):** Runs locally on a PC, Mini PC, or Raspberry Pi with local assets, service worker caching, and responsive desktop/mobile UI.
+- **Local & Remote Ready (PWA):** Runs locally on a PC, Mini PC, or Raspberry Pi with local assets, service worker caching, and responsive desktop/mobile UI with an **EN / ID** language switcher.
 - **Router & Node Management:** Supports both `MockRouterAdapter` (for local Wi-Fi testing without extra hardware) and `MikroTikRouterAdapter` (RouterOS API) with live CPU, RAM, active user, and battery/DC voltage monitoring.
+- **Node & Voltage Alerts:** Configurable low-battery threshold (for 12V/24V solar setups), dashboard warning banners, and optional encrypted Telegram alerts when internet is online.
 - **Internet Packages & Hourly Vouchers:** Configure duration, upload/download rate limits, optional data quotas, and IDR pricing; generate single or batch vouchers (up to 100) with real-time status tracking (`unused`, `active`, `expired`, `revoked`).
-- **Offline Printing & WhatsApp Export:** Built-in `@media print` layouts for **58mm Thermal**, **80mm Thermal**, and **A4** cut-out sheets, plus one-click WhatsApp text copy.
-- **Active Session Control & Sales Reports:** Inspect connected clients (IP, MAC, remaining time, data usage), disconnect users on demand, view daily/monthly revenue breakdowns, and export CSV reports offline.
+- **Offline Printing & Captive Portal:** Built-in `@media print` layouts for **58mm Thermal**, **80mm Thermal**, and **A4** sheets, WhatsApp text copy, plus a **MikroTik Captive Portal (`login.html`)** customizer with live phone preview.
+- **Multi-Operator RBAC & Backup:** Role-based access control (**Admin** vs **Cashier**), active session disconnect (`Kick`), sales reports with CSV export, and WAL-safe **SQLite Backup & Restore**.
 
 ## Security & Architecture
 
@@ -51,11 +52,20 @@ Run the end-to-end verification suite (includes local RouterOS TCP mock and zero
 npm test
 ```
 
+## Deployment
+
+- **Docker Compose:** `docker compose up -d --build` (auto-restarts after power loss, persists SQLite in `./data`).
+- **Windows:** Double-click `scripts/start-windows.bat`.
+- **Linux / Raspberry Pi (`systemd`):** Run `./scripts/install-linux.sh`.
+
+See [Deployment & Field Security Guide](./docs/DEPLOYMENT.md) for MikroTik firewall isolation and remote access via Tailscale / Cloudflare Tunnel.
+
 ## Documentation
 
 - [Product Requirements Document (PRD)](./docs/PRD.md)
 - [Technical Architecture & Database Schema](./docs/ARCHITECTURE.md)
 - [UI Design System](./docs/UI_DESIGN_SYSTEM.md)
+- [Deployment & Field Security Guide](./docs/DEPLOYMENT.md)
 - [Build Prompt & Milestones](./docs/BUILD_PROMPT.md)
 
 ## License
